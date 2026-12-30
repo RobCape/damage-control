@@ -12,6 +12,16 @@ The film contains fast-moving areas of red and white during the press and paint 
 
 [Explore the scene](damage_control.blood) · [How it works](#inside-the-experiment) · [Reuse the project](#licences)
 
+## ALL CODE, NO BRAKES 😂
+
+**No AI film generation was used.** AI helped write the code. Every frame came from the 3D scene, and even the sound of the press hitting steel was synthesised in code.
+
+[Blood](https://github.com/anomalyco/blood) is the programming language. [Bloodshot](https://github.com/anomalyco/bloodshot) is the film studio built with it. In DAMAGE CONTROL, the same file tells the collar how to fold, fires 6,100 paint droplets from each gun and decides how long the steel rings.
+
+**As good as Blender?** For this experiment, I’d pick Bloodshot again. When the wind got too aggressive, we slowed the waves in the fabric and rendered just those 64 frames again. For shaping folds by hand or simulating how the shirt collides with the press, I’d reach for [Blender’s cloth tools](https://docs.blender.org/manual/en/latest/sculpt_paint/sculpting/tools/cloth_filter.html).
+
+**Faster? Easier on the hardware?** The first full 324-frame render took **4 minutes 29 seconds** on an Apple M5 at 1080p and eight samples per pixel. We didn’t run the same scene in Blender or measure memory and power use, so we can’t call a winner on speed or efficiency.
+
 ## Make a frame
 
 The film lives in [damage_control.blood](damage_control.blood). It builds the shirt, the chamber, the lettering and the soundtrack from code. No stock footage, garment models, music files or downloaded graphics are needed.

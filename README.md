@@ -14,7 +14,7 @@ The film contains fast-moving areas of red and white during the press and paint 
 
 ## ALL CODE, NO BRAKES 😂
 
-**No AI film generation was used.** AI helped write the code. Every frame came from the 3D scene, and even the sound of the press hitting steel was synthesised in code.
+**No AI film generation was used.** This is all code. Every frame came from the 3D scene, and even the sound of the press hitting steel was synthesised in code.
 
 [Blood](https://github.com/anomalyco/blood) is the programming language. [Bloodshot](https://github.com/anomalyco/bloodshot) is the film studio built with it. In DAMAGE CONTROL, the same file tells the collar how to fold, fires 6,100 paint droplets from each gun and decides how long the steel rings.
 

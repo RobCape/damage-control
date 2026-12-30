@@ -10,7 +10,7 @@ A floating white tee goes through a hydraulic press, two paint guns and a wind t
 
 The film contains fast-moving areas of red and white during the press and paint tests.
 
-[Explore the scene](damage_control.blood) · [How it works](#inside-the-experiment) · [Reuse the project](#licences)
+[Try the colour picker](https://robcape.me/lab/damage-control/) · [Picker code](colour-picker/) · [Explore the scene](damage_control.blood) · [How it works](#inside-the-experiment) · [Reuse the project](#licences)
 
 ## ALL CODE, NO BRAKES 😂
 
@@ -21,6 +21,12 @@ The film contains fast-moving areas of red and white during the press and paint 
 **As good as Blender?** For this experiment, I’d pick Bloodshot again. When the wind got too aggressive, we slowed the waves in the fabric and rendered just those 64 frames again. For shaping folds by hand or simulating how the shirt collides with the press, I’d reach for [Blender’s cloth tools](https://docs.blender.org/manual/en/latest/sculpt_paint/sculpting/tools/cloth_filter.html).
 
 **Faster? Easier on the hardware?** The first full 324-frame render took **4 minutes 29 seconds** on an Apple M5 at 1080p and eight samples per pixel. We didn’t run the same scene in Blender or measure memory and power use, so we can’t call a winner on speed or efficiency.
+
+## Change the paint mid-shot
+
+[Open the film in The Lab](https://robcape.me/lab/damage-control/), click the red dot and hit **Paint**. You can change the ink while the film plays. One MP4 does the whole job.
+
+The [React picker](colour-picker/InkPicker.tsx) feeds a hex value into an [SVG colour matrix](colour-picker/ink.ts). The [player](colour-picker/DamageControl.tsx) moves the filter between shots to keep the cannon housings and collar label red. [Run the standalone example](colour-picker/README.md) with Node and npm.
 
 ## Make a frame
 

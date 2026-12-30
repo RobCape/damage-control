@@ -8,3 +8,8 @@ checks/
 .DS_Store
 target/
 *.tmp
+
+# Local web example and the film fetched from the release
+/colour-picker/node_modules/
+/colour-picker/dist/
+/colour-picker/public/DAMAGE-CONTROL.mp4

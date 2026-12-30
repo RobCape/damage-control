@@ -1,0 +1,10 @@
+# Rebuildable engine, toolchain, WAV files, exports and local tests
+engine/
+review/
+experiments/
+checks/
+*.log
+*.zip
+.DS_Store
+target/
+*.tmp

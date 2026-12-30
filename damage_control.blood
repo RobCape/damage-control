@@ -1,0 +1,603 @@
+/// DAMAGE CONTROL. Specimen DC-01, suspended garment endurance trial.
+namespace bloodshot.damage_control
+
+priv fn v(x:f32,y:f32,z:f32) -> bloodshot.V3 { bloodshot.v3(x,y,z) }
+priv fn sn(a:f32) -> f32 { std.f32.sin(a) }
+priv fn cs(a:f32) -> f32 { std.f32.cos(a) }
+priv fn ab(a:f32) -> f32 { std.f32.abs(a) }
+priv fn bell(x:f32) -> f32 { 1.0/(1.0+x*x) }
+priv fn sat(x:f32) -> f32 { ui.clamp01(x) }
+priv fn root(x:f32) -> f32 { std.f32.sqrt(std.f32.max(x,0.0)) }
+priv fn ramp(t:f32,a:f32,b:f32) -> f32 { sat((t-a)/(b-a)) }
+priv fn crush(t:f32) -> f32 {
+    let d = ramp(t,2.51,2.875)
+    d*d*(1.0-ramp(t,3.28,3.86))
+}
+priv fn gust(t:f32) -> f32 { ramp(t,6.24,6.53)*(1.0-ramp(t,7.82,8.85)) }
+priv fn deform(p:bloodshot.V3,t:f32) -> bloodshot.V3 {
+    let h = sat((3.68-p.y)/7.45)
+    let w = gust(t)
+    let k = sat((crush(t)-0.122)/0.878)
+    let x = p.x
+    let wave = sn(2.51*x+1.34*p.y-6.0*(t-6.25))
+    let fl = sn(1.18*x-2.12*p.y-4.25*(t-6.25))
+    let recoil = bell((t-5.07-0.04*x)*12.0)+bell((t-5.63+0.04*x)*12.0)
+    let rock = 0.11*sn(t*2.6)+0.15*sn(1.6*t)
+    let xx = x*(1.0+k*0.095)+w*(1.53*h*h+0.20*fl*h)+rock*h
+    let y = p.y+0.095*sn(2.6*t)+0.043*sn(t*2.2)*x+w*(0.18*wave+0.54*h+0.25*fl)*h
+    let z = p.z + 0.095*h*sn(3.3*x-3.9*t+1.2*p.y)+w*(0.39*wave+0.36*fl)*(h+0.15)
+          +k*(0.43*sn(p.y*5.9+0.72*x+sn(3.71*x+1.5*p.y))+0.25*cs(p.y*10.2-x+cs(2.8*x)))-recoil*0.86*bell(p.y-0.5)
+    v(xx, y*(1.0-0.945*k)-4.11*k,z)
+}
+priv fn link(mut m:bloodshot.Mesh3D,i:u64,j:u64,stride:u64,reverse:bool) {
+    if i == 0 || j == 0 { return }
+    let d = m.positions.len()-1
+    let a = d-stride-1
+    if reverse {
+        m.triangle(a,a+1,d); m.triangle(a,d,d-1)
+    } else {
+        m.triangle(a,d,a+1); m.triangle(a,d-1,d)
+    }
+}
+priv fn torso(mut m:bloodshot.Mesh3D,t:f32,side:f32) {
+    for j in 0..161 {
+        let h = j.to_f32()/160.0
+        for i in 0..161 {
+            let q = (i.to_f32()-80.0)/80.0
+            let u = ab(q)
+            let a = q*2.70
+            let b = ab(a)
+            let neck = root(1.0-a*a/0.8281)
+            let top = 3.51 - 0.30*std.f32.max(0.0,b-0.91) - (0.40+0.18*side)*neck*neck
+            let hem = -3.52+0.058*sn(a*3.5)+0.037*sn(7.3*a+0.8)+0.08*q
+            let y = top+(hem-top)*h
+            let x = a*(1.0-0.055*sn(h*3.15)+0.016*sn(10.0*h+side))*h + a*(1.0-h)
+            let w = sat(h*5.0)
+            let z0 = (0.72-0.15*h)*root(1.0-q*q*q*q)
+            let hang = sn(4.9*a+0.57*y+0.74*sn(y*1.49+a))*0.114+cs(a*8.6-0.49*y+0.31*sn(a*5.0-y))*0.061
+            let diagonal = y-0.92*b+1.67
+            let drag = 0.20*bell((diagonal+0.18*sn(a*4.0))*4.3)-0.15*bell((diagonal+0.32)*5.2)
+            let fold = -0.22*bell((b-1.87-0.07*y+0.18*sn(y*1.4))*6.0)+0.13*bell((b-1.50+0.085*y)*4.6)
+            let hemline = 0.029*bell((h-0.969)*288.0)-0.018*bell((h-0.962)*320.0)+0.026*bell((h-0.996)*350.0)
+            let z = side*((1.0-w)*0.48*neck+w*(z0+(hang*(0.5+u)+drag*u+fold+hemline)*sat((1.0-u)*13.0)))
+            m.vertex(deform(v(x,y,z),t),v(0.0,0.0,side),0.5+x/8.0,0.5-y/8.0)
+            link(mut m,i,j,161,side<0.0)
+        }
+    }
+}
+priv fn sleeve(mut m:bloodshot.Mesh3D,t:f32,s:f32,side:f32) {
+    for j in 0..68 {
+        let h = j.to_f32()/67.0
+        for i in 0..57 {
+            let u = i.to_f32()/56.0
+            let x = s*(2.64-0.174*h+u*(1.79-1.18*h)+0.085*sn(h*3.14))
+            let y = 3.004-2.47*h-u*(1.39-0.59*h)-0.14*u*u+0.03*sn(8.0*u+4.0*h)
+            let edge = 0.035*bell((u-0.887)*110.0)+0.028*bell((u-0.985)*125.0)
+            let z = side*root(4.0*h*(1.0-h))*(0.55+0.20*cs(8.3*h+2.9*u+s)+0.088*sn(15.0*h+3.0*u)+edge-0.09*u+0.027*sn(16.0*u+7.0*h))
+            m.vertex(deform(v(x,y,z),t),v(0.0,0.0,side),0.01+0.16*u,0.02+0.29*h)
+            link(mut m,i,j,57,s*side<0.0)
+        }
+    }
+}
+priv fn rib(mut m:bloodshot.Mesh3D,t:f32) {
+    for j in 0..20 {
+        let h = j.to_f32()/19.0
+        for i in 0..641 {
+            let r = 6.2831853*i.to_f32()/640.0
+            let f = sn(r)
+            let radius = 0.874+0.145*h+0.015*sn(h*3.14)+0.005*cs(r*240.0)
+            let x = radius*cs(r)
+            let y = 3.535-0.194*h-0.39*f*f-0.186*f*ab(f)
+            let stitch = 0.008*bell((h-0.84)*33.0)*(0.72+0.55*cs(142.0*r))
+            let z = stitch+(0.464+0.156*h+0.035*sn(h*3.14))*f+0.006*cs(240.0*r)+0.009*bell((h-0.88)*20.0)
+            m.vertex(deform(v(x,y,z),t),v(cs(r),0.0,f),0.5+x/8.0,0.5-y/8.0)
+            link(mut m,i,j,641,true)
+        }
+    }
+}
+priv fn jersey(t:f32) -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    for s in [1.0f32,-1.0f32] {
+        torso(mut m,t,s)
+        sleeve(mut m,t,1.0,s)
+        sleeve(mut m,t,-1.0,s)
+    }
+    rib(mut m,t)
+    bloodshot.mesh_recompute_normals(mut m)
+    move m
+}
+priv struct Cloth { mesh:bloodshot.Mesh3D }
+impl bloodshot.PatchSource for Cloth {
+    fn sample_vertex(source:Cloth,index:u64,_t_ns:u64) -> bloodshot.PatchVertex {
+        bloodshot.PatchVertex { point:source.mesh.positions[index],normal:source.mesh.normals[index] }
+    }
+}
+
+// Cut the condensed stencil in normalized glyph space. Top line reads DAMAGE,
+// bottom reads CONTROL. A clipped bowl and a forward rake recur throughout.
+priv fn glyph(n:u64,x:f32,y:f32) -> bool {
+    if x<0.0 || x>0.93 || y<0.0 || y>1.0 { return false }
+    let ax = ab(x-0.465)
+    let ay = ab(y-0.5)
+    let bowl = ax+ay*1.48 < 1.055
+    if n==0 { return x+(ay*1.5)<1.51 && (x<0.32 || x>0.61 || ay>0.30) }
+    if n==1 { return ax<0.274+0.205*y && (ax>0.01+0.102*y || (y>0.585 && y<0.76)) }
+    if n==2 { return x<0.246 || x>0.684 || (ax<0.091+0.24*(1.0-y) && y<0.85 && ax>0.135-0.31*y) }
+    if n==3 { return bowl && (x<0.31 || ay>0.305 || (y>0.44 && (x>0.615 || (y<0.595 && x>0.45)))) }
+    if n==4 { return x<0.32 || ay>0.30 || (ay<0.088 && x<0.8) }
+    if n==5 { return bowl && (x<0.324 || ay>0.302 || (x>0.60 && ay>0.116)) }
+    if n==6 { return bowl && (ax>0.135 || ay>0.302) }
+    if n==7 { return ax>0.185 || ab(x-0.202-0.52*y)<0.166 }
+    if n==8 { return y<0.21 || ax<0.18 }
+    if n==9 { return x<0.32 || (y<0.57 && (x<0.765 || ab(y-0.28)<0.195) && (x>0.617 || y<0.18 || y>0.39)) || (y>0.48 && ab(x-0.42-0.65*(y-0.48))<0.185) }
+    x<0.342 || y>0.798
+}
+priv fn type_line(x:f32,y:f32,first:bool) -> bool {
+    if y<0.0 || y>=1.0 { return false }
+    let letters:[u64;7] = if first { [0,1,2,1,3,4,0] } else { [5,6,7,8,9,6,10] }
+    let n:f32 = if first { 6.0 } else { 7.0 }
+    let a = (x+1.94+0.115*(y-0.5))*n/3.88
+    if a<0.0 || a>=n { return false }
+    glyph(letters[a.to_u64()],a-std.f32.floor(a),y)
+}
+priv fn rand(a:f32) -> f32 {
+    let x = 4179.317*sn(74.147*a+0.035)
+    x-std.f32.floor(x)
+}
+priv fn mark(x:f32,y:f32,phase:u64) -> u64 {
+    let a = x-0.12*y
+    let b = (y-0.19)+0.29*x
+    let d = root(0.68*a*a+b*b)
+    let u = a/(d+0.0001)
+    let w = b/(d+0.0001)
+    let flares = sn(u*32.0+3.0*w)*cs(24.0*w)+0.53*cs(61.0*u-29.0*w)+0.17*sn(193.0*w)
+    let radius = 1.05+0.29*flares+0.067*sn(11.0*x+14.0*y)
+    let grain = rand(13.0*x+53.0*y)
+    let ring = root(a*a*0.231+b*b*2.65)
+    let orbit = ab(ring-0.96)<0.051 || ab(ring-0.854)<0.012
+    let star = root(ab(a)*0.9)+root(ab(b*0.93)) < 0.85
+    let black = type_line(x,(2.42-y)/0.88,true) || type_line(x,(-1.10-y)/0.81,false)
+    if phase==3 {
+        if star { return 0 }
+        if orbit || black { return 2 }
+        if ab(x)<1.93 && ab(y+2.075)<0.033 { return 2 }
+        if ab(x)<1.94 && ab(y+2.22)<0.065 && (ab(x)>1.36 || sn(103.0*x+4.0*y)>0.14) { return 2 }
+        if d<radius+0.061*grain && grain>0.028 { return 1 }
+        if d<radius+0.285 && sn(90.0*x)+cs(95.0*y)>1.38 { return 2 }
+        return 0
+    }
+    if phase==2 {
+        let other = root((x-0.36)*(x-0.36)+(y+0.53)*(y+0.53))
+        if other < 1.05+0.48*flares+0.16*grain || (orbit && x>0.0) { return 2 }
+    }
+    if d<radius+0.33*grain+0.41 { return 1 }
+    0
+}
+priv fn ink(mut g:bloodshot.Geometry3D,phase:u64) -> bloodshot.Map3D fails {bloodshot.Error} {
+    let n:u64 = if phase==3 { 1536 } else { 640 }
+    let data = Vec.with_capacity<u8>(n*n*4)
+    for j in 0..n {
+        let y = 8.0*j.to_f32()/n.to_f32()-4.0
+        for i in 0..n {
+            let x = 8.0*i.to_f32()/n.to_f32()-4.0
+            let c:u64 = if ab(x)>2.41 || ab(y)>2.57 { 0 } else { mark(x,y,phase) }
+            if c==1 { data.push(255u8); data.push(49u8); data.push(3u8) }
+            else if c==2 { data.push(9u8); data.push(10u8); data.push(14u8) }
+            else { data.push(255u8); data.push(255u8); data.push(255u8) }
+            data.push(255u8)
+        }
+    }
+    g.image(n.to_u32(),n.to_u32(),data)?
+}
+
+// A woven vermilion tab, with the die-cut wordmark.
+priv fn tag(mut g:bloodshot.Geometry3D) -> bloodshot.Map3D fails {bloodshot.Error} {
+    let data = Vec.with_capacity<u8>(512*256*4)
+    for j in 0..256 {
+        for i in 0..512 {
+            let x = i.to_f32()/512.0
+            let y = j.to_f32()/256.0
+            let cut = type_line((x-0.49)*4.9,(y-0.11)*2.65,true) || type_line((x-0.49)*4.9,(y-0.51)*2.65,false)
+            let thread = (x<0.04 || x>0.96) && sn(y*119.0)>0.0
+            let b:u8 = if cut || thread {13u8} else {255u8}
+            let c:u8 = if cut || thread {11u8} else {62u8}
+            data.push(b); data.push(c); data.push(9u8); data.push(255u8)
+        }
+    }
+    g.image(512u32,256u32,data)?
+}
+
+priv struct Cell {
+    tab:bloodshot.Map3D
+    slogan:f32
+    verdict:f32
+    orange:bloodshot.Map3D
+    black:bloodshot.Map3D
+    graphic:bloodshot.Map3D
+    tee:bloodshot.DynamicMesh3D
+    block:bloodshot.MeshId
+    round:bloodshot.MeshId
+    card:bloodshot.MeshId
+}
+priv fn metal(value:f32,finish:f32) -> bloodshot.Material3D {
+    bloodshot.Material3D {albedo:v(value*0.94,value,value*1.03),metallic:0.86,roughness:finish}
+}
+priv fn lamp(power:f32) -> bloodshot.Material3D {
+    bloodshot.Material3D {albedo:v(0.2,0.2,0.2), emission:v(power*0.84,power*0.95,power)}
+}
+priv fn hot() -> bloodshot.Material3D {
+    bloodshot.Material3D {albedo:v(0.95,0.075,0.003),emission:v(0.24,0.009,0.001),roughness:0.37}
+}
+priv fn box(r:Cell,mut s:bloodshot.Scene3D,p:bloodshot.V3,d:bloodshot.V3,mat:bloodshot.Material3D) {
+    s.instance(r.block,bloodshot.Transform3D.at(p).scaled(d.x,d.y,d.z),mat)
+}
+priv fn shaft(r:Cell,mut s:bloodshot.Scene3D,p:bloodshot.V3,radius:f32,height:f32,mat:bloodshot.Material3D) {
+    s.instance(r.round,bloodshot.Transform3D.at(p).scaled(radius,height,radius),mat)
+}
+priv fn set(r:Cell,mut s:bloodshot.Scene3D,t:f32) {
+    let k = crush(t)
+    let y = 4.73 - k*8.59
+    box(r,mut s,v(0.0,0.0,-6.7),v(40.0,22.0,0.25),metal(0.065,0.56))
+    for i in 0..15 {
+        let x = (i.to_f32()-7.0)*1.62
+        box(r,mut s,v(x,0.0,-6.4),v(1.59,15.0,0.23),metal(0.034,0.68))
+    }
+    for sign in [-1.0f32,1.0f32] {
+        for i in 0..3 {
+            let x = sign*(6.27+i.to_f32()*0.22)
+            box(r,mut s,v(x,0.0,-6.12),v(0.136,12.0,0.11),lamp(if sign>0.0 && t>10.85 {0.04} else {1.55}))
+        }
+        shaft(r,mut s,v(sign*6.76,0.0,-1.37),0.36,19.0,metal(0.69,0.17))
+        shaft(r,mut s,v(sign*7.74,0.0,-1.37),0.13,19.0,metal(0.54,0.23))
+        for i in 0..4 {
+            shaft(r,mut s,v(sign*6.76,y-0.3+i.to_f32()*0.59,-1.37),0.54,0.22,metal(0.19,0.26))
+        }
+    }
+    for a in [-1.0f32,1.0f32] {
+        let h:f32 = if a<0.0 { -4.35 } else { y }
+        box(r,mut s,v(0.0,h+a*0.18,0.0),v(11.75,0.36,5.4),metal(0.52,0.28))
+        box(r,mut s,v(0.0,h+a*0.85,0.0),v(12.7,0.98,5.1),metal(0.12,0.32))
+        box(r,mut s,v(0.0,h+a*0.51,2.56),v(12.5,0.054,0.036),hot())
+        for j in 0..13 {
+            box(r,mut s,v(j.to_f32()-6.0,h+a*0.86,2.55),v(0.18,0.18,0.07),metal(0.59,0.19))
+        }
+    }
+    shaft(r,mut s,v(0.0,y+6.3,0.0),1.55,10.0,metal(0.7,0.19))
+}
+// Twin angled pressure guns. Cylinder axis is local Y.
+priv fn nozzle(r:Cell,mut s:bloodshot.Scene3D,t:f32,sign:f32) {
+    let fire:f32 = if sign<0.0 {4.75} else {5.33333}
+    let age = t-fire
+    let h = ramp(t,3.91,4.52)-ramp(t,5.9,6.45)
+    let out = (1.0-h)*(1.0-h)*5.8 + 0.42*bell((age-0.053)*24.0)
+    let tip = v(sign*(5.05+out),-1.61-0.45*out,2.66+0.4*out)
+    let axis = v(-sign,0.39,-0.375).unit()
+    let across = axis.cross(v(0.0,0.0,1.0)).unit()
+    let local = bloodshot.Transform3D {origin:tip,x:across,y:axis,z:across.cross(axis)}
+    for j in 0..17 {
+        let z = j.to_f32()
+        let d:f32 = if j<4 {0.14*z} else if j<12 {0.53+0.16*(z-4.0)} else {1.91+0.62*(z-12.0)}
+        let rad:f32 = if j==0 {0.27} else if j<4 {0.37} else if j<12 {0.58} else {0.76}
+        let len:f32 = if j<4 {0.14} else if j<12 {0.11} else {0.615}
+        let mat = if j==2 || j==12 {hot()} else if j==1 || j==4 || j==11 || j==14 {metal(0.63,0.21)} else {metal(0.105,0.29)}
+        let part = bloodshot.Transform3D.at(v(0.0,-d,0.0)).scaled(rad,len,rad)
+        s.instance(r.round,local.compose(part),mat)
+    }
+    s.instance(r.round,local.compose(bloodshot.Transform3D.at(v(0.0,-1.0,0.0)).scaled(0.47,1.24,0.47)),metal(0.36,0.26))
+    if age<0.0 || age>2.9 {return}
+    let cloud = bloodshot.SphereCloud3D {}
+    let paint = if sign<0.0 {v(1.0,0.033,0.002)} else {v(0.005,0.006,0.009)}
+    for i in 0..6100 {
+        let id = i.to_f32()+sign*127.0
+        let life = age-rand(id+66.7)*0.182
+        if life<0.0 {continue}
+        let angle = rand(id+71.3)*6.283
+        let reach = rand(id+5.3)
+        let radius = rand(id+31.0)
+        let delay = 0.272+0.071*reach
+        let f = sat(life/delay)
+        let post = std.f32.max(life-delay,0.0)
+        let speed = (2.0+11.0*rand(id+21.0))*post
+        let spread = f*(0.09+reach*reach*1.17)+speed
+        let x = sign*(5.05*(1.0-f)+0.31*f)+spread*cs(angle)+gust(t)*post*3.1
+        let y = -1.61+2.04*f+spread*sn(angle)-post*post*6.95
+        let z = 2.66-1.85*f+0.61*f*reach*sn(5.0*angle)+post*rand(id+1.3)*5.68
+        let size = (0.009+0.063*radius*radius*radius*radius)*(1.0-0.8*sat(2.36*post))
+        if y > -4.33 && ab(x)<12.0 { cloud.push(v(x,y,z),size) }
+    }
+    if cloud.data.len()>0 {
+        s.sphere_cloud(cloud,bloodshot.Transform3D {},bloodshot.Material3D {albedo:paint,roughness:0.24,clearcoat:0.66,coat_roughness:0.15})
+    }
+}
+priv fn vapor(r:Cell,mut s:bloodshot.Scene3D,t:f32) {
+    let dust = ramp(t,2.87,2.965)*(1.0-ramp(t,3.05,3.85))
+    let fog = ramp(t,7.25,7.74)*(1.0-ramp(t,8.32,9.29))
+    if dust+fog<0.001 {return}
+    let density = 0.66*dust+fog*(0.22+4.35*ramp(t,7.2,8.24))
+    for i in 0..3 {
+        let id = i.to_f32()
+        let f = t-2.87
+        let x:f32 = if dust>0.0 { (id-1.0)*(3.45+f*2.69) } else { (id-1.0)*3.54+sn(2.31*t+id)+4.8*ramp(t,8.32,9.29) }
+        let y:f32 = if dust>0.0 { -4.18+1.8*f } else { 1.72*sn(id*4.61+t*1.2) }
+        let scale:f32 = if dust>0.0 {0.53+1.9*f} else {5.55}
+        let tf = bloodshot.Transform3D.at(v(x,y,3.2+0.41*cs(id))).scaled(5.46,scale,1.34)
+        s.mist(r.card,tf,bloodshot.Mist3D {
+            extinction:v(density,density,density),source:v(0.49,0.51,0.55)
+            roll:3.0*t+id,folds:0.75,seed:i+67
+        })
+    }
+}
+priv fn lens(t:f32) -> bloodshot.Camera3D {
+    let hit = bell((t-2.891)*11.0)
+    let jolt = sn(t*67.0)*hit
+    let fire = bell((t-5.04)*14.0)+bell((t-5.615)*14.0)
+    let eye = v(2.3*cs(1.47*t),0.85,20.5)
+    let aim = v(0.0,0.0,0.0)
+    let fov:f32 = 31.5
+    let roll:f32 = 0.0
+    let aperture:f32 = 0.083
+    if t<1.25 {
+        eye = v(-1.65+1.64*t,4.68,5.84-0.64*t)
+        aim = v(-0.31+0.45*t,3.12+0.09*sn(2.6*t),0.48)
+        fov = 18.6
+        roll = -9.0+3.3*t
+        aperture = 0.076
+    } else if t<2.75 {
+        eye = v(2.58-1.94*(t-1.25),0.71,22.6-1.79*(t-1.25))
+    } else if t<3.375 {
+        eye = v(-3.29, -2.93+0.24*jolt,14.71-2.71*(t-2.75))
+        aim = v(0.0,-3.28+0.16*jolt,0.6)
+        fov = 20.4
+        roll = -3.1+1.45*jolt
+    } else if t<4.75 {
+        eye = v(-2.63+1.67*(t-3.375),0.6,20.55+0.9*(t-3.375))
+        aim = v(0.0,-1.31*(1.0-ramp(t,3.37,3.86)),0.0)
+    } else if t<6.25 {
+        eye = v(1.46*sn(3.71*t),0.31+fire*0.16,19.1-1.98*(t-4.75)+fire)
+        roll = -1.7*sn(t*4.0)
+    } else if t<7.25 {
+        eye = v(5.2-3.9*(t-6.25),-2.7,11.8)
+        aim = v(0.67,-0.46,0.36)
+        fov = 25.0
+        roll = 8.7
+    } else if t<9.75 {
+        eye = v(-2.89+1.16*(t-7.25),0.55,20.34-0.85*(t-7.25))
+    } else if t<10.5 {
+        eye = v(1.16-1.7*(t-9.75),0.42,7.4)
+        aim = v(0.17-0.36*(t-9.75),0.26,0.64)
+        fov = 22.85
+        roll = -9.4
+    } else {
+        eye = v(-0.82+0.83*(t-10.5),0.97,17.6+0.53*(t-10.5))
+    }
+    bloodshot.Camera3D {eye,target:aim,fov_y_deg:fov,focus_distance:eye.sub(aim).length()+0.853*(1.0-ramp(t,0.29,0.94)),roll_deg:roll,lens_radius:aperture}
+}
+
+priv fn expose(r:Cell,mut s:bloodshot.Scene3D,t_ns:u64) {
+    let t = bloodshot.secs(t_ns)
+    let cam = lens(t)
+    let aim = v(0.0,0.0,0.0)
+    s.begin(cam,bloodshot.Trace3D {
+        spp:12u32,bounces:3u32,denoise_passes:4u32,coverage_filter:0.74,sample_key:.Some(87u64)
+        environment:v(0.053,0.069,0.095),exposure:1.14
+    })
+    set(r,mut s,t)
+    if t>3.375 && t<6.5 { nozzle(r,mut s,t,-1.0); nozzle(r,mut s,t,1.0) }
+    vapor(r,mut s,t)
+    let dye = if t<5.02 { bloodshot.Map3D {} } else if t<5.59 { r.orange } else if t<8.25 { r.black } else { r.graphic }
+    let cotton = bloodshot.Material3D {
+        albedo:v(0.92,0.9,0.84),albedo_map:dye,roughness:0.86,grain:.Knit,texture_strength:0.85,texture_scale:395.0,fuzz_weight:0.085
+        diffuse_transmission:0.055,base_ior:1.39
+    }
+    let turn = bloodshot.Transform3D.at(v(0.0,0.0,0.0)).yaw(0.135*sn(t*2.6)+0.075*cs(t*3.34))
+    s.dynamic_instance(r.tee,Cloth {mesh:jersey(t)},t_ns,turn,cotton)
+    if crush(t)<0.1 {
+        let patch = bloodshot.Transform3D.at(deform(v(0.0,3.167,-0.413),t)).pitch(0.11).scaled(0.521,0.263,1.0)
+        s.instance(r.card,turn.compose(patch),bloodshot.Material3D {
+            albedo:v(0.88,0.87,0.82),albedo_map:r.tab,grain:.WeavePlain,texture_scale:132.0,texture_strength:0.5,roughness:0.81
+            print_color:v(0.62,0.61,0.55),print_mix:0.52
+        })
+    }
+    let up = v(0.0,1.0,0.0)
+    s.area_light(r.card,v(-6.2,3.64,4.9),aim,up,2.4,4.3,v(1020.0,998.0,940.0))
+    s.area_light(r.card,v(4.8,3.4,-2.94),aim,up,1.24,4.8,v(720.0,866.0,1000.0))
+}
+// The stamp is drawn from the same die as the jersey lettering.
+priv fn stamp(mut stage:bloodshot.Stage,first:bool) {
+    let ink = ui.Color.srgb(255u8,66u8,13u8,1.0)
+    let k = stage.canvas.w/960.0
+    let y0:f32 = if first {152.0} else {189.0}
+    for j in 0..40 {
+        let a = (j.to_f32()+0.5)/40.0
+        let y = (y0+0.85*j.to_f32())*k
+        let start:u64 = 0
+        let in_run = false
+        for i in 0..502 {
+            let x = i.to_f32()/500.0
+            let on = type_line(4.22*(x-0.5),a,first)
+            if on && !in_run { start=i; in_run=true }
+            if !on && in_run {
+                let l = (377.0+0.412*start.to_f32())*k
+                let r = (377.0+0.412*i.to_f32())*k
+                let bottom = y+1.42*k
+                stage.fill_quad_gradient(ui.canvas.Pt {x:l,y},ui.canvas.Pt {x:r,y},ui.canvas.Pt {x:r,y:bottom},ui.canvas.Pt {x:l,y:bottom},ink,ink,ink,ink,1.0)
+                in_run = false
+            }
+        }
+    }
+}
+priv const LINE:str = "Designed for questionable decisions."
+priv const REPORT:str = "GARMENT PASSED.   /   CHAMBER FAILED."
+priv fn endboard(r:Cell,mut stage:bloodshot.Stage,mut view:ui.View<bloodshot.PreviewMsg>,t:f32) {
+    let k = stage.canvas.w/960.0
+    let paper = ui.Color.srgb(246u8,244u8,234u8,1.0)
+    let accent = ui.Color.srgb(255u8,93u8,40u8,1.0)
+    stamp(mut stage,true)
+    stamp(mut stage,false)
+    bloodshot.draw_text_spec(mut view,mut stage,"line",LINE,bloodshot.TextSpec {
+        x:(480.0-0.5*r.slogan)*k,y:251.0*k,size_pt:32.0*k,face:ui.FACE_BOLD,ink:paper
+    })
+    if t>=12.416 {
+        bloodshot.draw_text_spec(mut view,mut stage,"report",REPORT,bloodshot.TextSpec {
+            x:(480.0-0.5*r.verdict)*k,y:350.0*k,size_pt:11.0*k,face:ui.FACE_MONO,ink:accent
+        })
+    }
+}
+
+impl bloodshot.Painter for Cell {
+    fn draw(r:Cell,sample:bloodshot.Sample,mut stage:bloodshot.Stage,mut view:ui.View<bloodshot.PreviewMsg>) {
+        let t = bloodshot.secs(sample.t_ns)
+        if t>=11.75 {
+            let st = view.style(ui.Style {bg:.Some(ui.Color.srgb(12u8,12u8,13u8,1.0))})
+            view.stack("verdict",ui.Box {style:st,w:ui.Sizing.Fill,h:ui.Sizing.Fill}) {mut layout =>
+                endboard(r,mut stage,mut layout,t)
+            }
+            return
+        }
+        view.stack("test chamber",ui.Box {w:ui.Sizing.Fill,h:ui.Sizing.Fill}) {mut _view =>
+            expose(r,mut stage.scene3d,sample.t_ns)
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
+                log_contrast:1.18,bloom_threshold:1.4,bloom_intensity:0.047,bloom_radius_px:21.0,vignette:0.27
+            })
+        }
+    }
+}
+// Stereo pneumatic exhaust, pressure pulses and the resonances of the test bed.
+// Damped steel modes. The high partials die early while the frame still rings.
+priv fn steel(mut tr:audio.sfx.Track,at:u64,pitch:f32,level:f32,pan:f32) {
+    let base = at*48
+    let last:f32 = 0.0
+    let low:f32 = 0.0
+    let slow:f32 = 0.0
+    for i in 0..67200 {
+        if i+base>=tr.frames() {break}
+        let t = i.to_f32()/48000.0
+        let p = 6.2831853*t*pitch
+        let n = tr.white_noise().to_f32()
+        low += 0.125*(n-low)
+        slow += 0.029*(n-slow)
+        let attack = sat(t*1750.0)
+        let hit = (n-last)*0.103*bell(t*100.0)+low*1.49*bell(t*24.0)+slow*2.7*bell(t*7.9)
+        last = n
+        let tail = (sn(91.7*p)+0.78*sn(139.04*p)+0.52*sn(249.3*p)+0.36*sn(391.5*p))*bell(6.8*t)*0.063
+        let ring = (sn(807.5*p)+0.83*sn(897.15*p)+0.57*sn(1424.4*p)+0.61*sn(1790.8*p)+0.45*sn(3139.2*p))*bell(8.75*t)*0.032
+        let rumble = sn(p*(43.0+54.0*bell(t*47.0)))*bell(t*9.0)*0.305
+        let value = level*attack*(hit+tail+ring+rumble)*sat(7.0-5.0*t)
+        tr.samples[2*(i+base)] += value*(1.0-pan)
+        tr.samples[2*(i+base)+1] += value*(1.0+pan)
+    }
+}
+
+priv fn score() needs {std.sys.Fs} fails {bloodshot.Error} {
+    let tr = audio.sfx.Track.new(bloodshot.ms(13500),48000u32)
+    tr.clack(bloodshot.ms(49),3u32,92.0,-0.34,0.15)
+    tr.glide_tone(bloodshot.ms(80),1030.0,84.0,43.0,-0.18,0.17,0.053)
+    tr.friction(bloodshot.ms(110),996.0,910.0,244.0,-0.55,0.45,0.092)
+    tr.sweep(bloodshot.ms(925),364.0,420.0,136.0,1.68,0.55,0.0,0.29)
+    tr.add_cinema_impact(1.25,0.82,-14.0)
+    tr.strike(bloodshot.ms(1250),.Metal,294.0,745.0,0.43,0.23,0.09)
+    tr.clack(bloodshot.ms(1917),4u32,116.0,-0.53,0.21)
+    tr.clack(bloodshot.ms(2083),3u32,92.0,0.61,0.17)
+    tr.glide_tone(bloodshot.ms(1970),902.0,63.0,188.0,0.0,0.0,0.093)
+    tr.add_anticipation_riser(2.875,0.79,-14.0)
+    tr.sweep(bloodshot.ms(2470),408.0,2400.0,320.0,0.92,-0.45,0.21,0.45)
+    tr.add_cinema_impact(2.875,0.68,-2.2)
+    tr.strike(bloodshot.ms(2875),.Metal,173.0,1280.0,0.72,0.07,0.16)
+    tr.strike(bloodshot.ms(2882),.Metal,419.0,940.0,0.74,-0.35,0.082)
+    tr.clack(bloodshot.ms(2910),6u32,203.0,0.41,0.22)
+    tr.sweep(bloodshot.ms(2916),381.0,3500.0,780.0,0.85,0.52,-0.42,0.24)
+    tr.friction(bloodshot.ms(3270),609.0,231.0,1820.0,0.32,-0.21,0.29)
+    tr.glide_tone(bloodshot.ms(3272),596.0,86.0,230.0,0.2,-0.12,0.086)
+    tr.add_cinema_impact(3.87,1.23,-14.0)
+    tr.clack(bloodshot.ms(4000),7u32,422.0,-0.71,0.08)
+    tr.clack(bloodshot.ms(4090),6u32,393.0,0.67,0.07)
+    for j in 0..2 {
+        let start = 4750+j*583
+        let pan:f32 = if j==0 {-0.76} else {0.76}
+        tr.clack(bloodshot.ms(start-74),2u32,42.0,pan,0.32)
+        tr.add_cinema_impact(start.to_f64()/1000.0,1.62-j.to_f64()*0.49,-8.1)
+        tr.sweep(bloodshot.ms(start),412.0,3220.0,285.0,0.6,pan,0.0,0.46)
+        tr.strike(bloodshot.ms(start+276),.Felt,191.0,216.0,0.76,0.0,0.78)
+        tr.brush(bloodshot.ms(start+274),335.0,1230.0,-pan,0.29)
+        for i in 0..53 {
+            let b = rand(i.to_f32()+pan)
+            tr.strike(bloodshot.ms(start+271+(b*b*524.0).to_u64()),.Felt,280.0+2450.0*rand(i.to_f32()+2.2).to_f64(),37.0,0.68,2.0*b-1.0,0.062)
+        }
+    }
+    tr.sweep(bloodshot.ms(6090),2210.0,132.0,870.0,0.49,-0.78,0.77,0.33)
+    tr.sweep(bloodshot.ms(6240),2510.0,595.0,65.0,1.65,0.4,-0.4,0.42)
+    tr.glide_tone(bloodshot.ms(6180),2220.0,47.0,77.0,0.0,0.0,0.099)
+    for i in 0..10 {
+        let a = 6333+i*192
+        let b = sn(i.to_f32()*4.9)
+        tr.friction(bloodshot.ms(a),182.0,188.0,740.0+238.0*b.to_f64(),b*0.61,b*0.32,0.177)
+        tr.page_flip(bloodshot.ms(a+32),0.39*b,0.22)
+    }
+    tr.add_anticipation_riser(8.36,0.87,-19.0)
+    tr.strike(bloodshot.ms(8380),.Glass,626.0,937.0,0.53,0.42,0.13)
+    tr.add_cinema_impact(8.875,0.91,-6.5)
+    tr.glide_tone(bloodshot.ms(8880),1721.0,97.0,48.0,0.0,0.0,0.068)
+    tr.clack(bloodshot.ms(9715),2u32,38.0,-0.16,0.19)
+    tr.friction(bloodshot.ms(9740),728.0,1800.0,228.0,0.45,-0.57,0.17)
+    tr.add_cinema_impact(10.5,0.74,-9.0)
+    tr.add_harmonic_tick(10.5,757.0,-0.26,-23.0)
+    tr.add_harmonic_tick(10.667,1135.5,0.26,-22.0)
+    tr.strike(bloodshot.ms(11750),.Metal,177.0,810.0,0.64,0.0,0.24)
+    tr.add_cinema_impact(11.75,1.22,-10.5)
+    tr.clack(bloodshot.ms(12417),3u32,75.0,0.11,0.136)
+    steel(mut tr,1250,1.66,0.24,-0.12)
+    steel(mut tr,1917,2.15,0.097,-0.33)
+    steel(mut tr,2083,1.84,0.081,0.33)
+    steel(mut tr,2875,0.88,1.11,0.0)
+    steel(mut tr,2904,1.24,0.64,-0.18)
+    steel(mut tr,2972,1.46,0.29,0.35)
+    steel(mut tr,3290,0.95,0.31,0.04)
+    steel(mut tr,3860,1.12,0.19,0.0)
+    steel(mut tr,4420,2.32,0.093,-0.32)
+    steel(mut tr,4498,2.68,0.076,0.32)
+    steel(mut tr,4750,1.06,0.305,-0.35)
+    steel(mut tr,5333,0.89,0.33,0.35)
+    steel(mut tr,10875,2.43,0.092,0.45)
+    steel(mut tr,11750,1.0,0.23,0.0)
+    tr.add_early_reflections(0.245)
+    bloodshot.write_wav_i16("target/damage_control.wav",tr.master_clean(-19.0,-2.0))?
+}
+
+priv fn film() -> bloodshot.Scene<Cell> needs {std.sys.Fs,bloodshot.TextHost} fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    score()?
+    let cell = Cell {
+        tab:tag(mut g)?,slogan:bloodshot.exact_advance(LINE,32.0,ui.FACE_BOLD),verdict:bloodshot.exact_advance(REPORT,11.0,ui.FACE_MONO)
+        orange:ink(mut g,1)?,black:ink(mut g,2)?,graphic:ink(mut g,3)?
+        tee:g.add_dynamic_mesh(jersey(0.0),false)?
+        block:g.add(bloodshot.Mesh3D.slab(v(1.0,1.0,1.0),0.028))
+        round:g.add(bloodshot.Mesh3D.ring(0.001,1.0,1.0,0.012,64))
+        card:g.add(bloodshot.Mesh3D.panel())
+    }
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Suspension")
+    seq.seek(bloodshot.ms(2875))
+    let _ = seq.beat("Press")
+    seq.seek(bloodshot.ms(4750))
+    let _ = seq.beat("Paint")
+    seq.seek(bloodshot.ms(6250))
+    let _ = seq.beat("Wind")
+    seq.seek(bloodshot.ms(8875))
+    let _ = seq.beat("Survivor")
+    seq.seek(bloodshot.ms(11750))
+    let _ = seq.beat("Report")
+    seq.seek(bloodshot.ms(13500))
+    bloodshot.Scene<Cell> {
+        title:"DAMAGE CONTROL",duration_ns:bloodshot.ms(13500),rig:move cell,geometry:move g
+        spec:bloodshot.CanvasSpec {fps:bloodshot.Fps(24u32),..bloodshot.CanvasSpec.hd1080p60()}
+        tl:seq.compile_timeline()?, audio:[bloodshot.AudioClip.single("target/damage_control.wav")]
+        cuts:[bloodshot.ms(1250),bloodshot.ms(2750),bloodshot.ms(3375),bloodshot.ms(4750),bloodshot.ms(6250),bloodshot.ms(7250),bloodshot.ms(9750),bloodshot.ms(10500),bloodshot.ms(11750),bloodshot.ms(12416)]
+    }
+}
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        try { bloodshot.run_cli(film()?) } catch {
+            e => { std.sys.Stdio.eprintln("DAMAGE CONTROL: ${e.detail}"); 1u8 }
+        }
+    }
+}
